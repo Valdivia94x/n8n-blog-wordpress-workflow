@@ -1,0 +1,426 @@
+{
+  "name": "Blog de Neurya",
+  "nodes": [
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://neurya.com/wp-json/wp/v2/posts/{{ $('Crear borrador').item.json.id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n \n  \"featured_media\": {{ $json.id }},\n  \"categories\": [13],\n  \"status\": \"publish\"\n\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2672,
+        0
+      ],
+      "id": "75c5a48a-482f-4aa3-9b78-67bfed9bd0ba",
+      "name": "Publicar",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "cOKNTmqxwjsmIqnI",
+          "name": "Sophia Wordpress API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://neurya.com/wp-json/wp/v2/media",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "=data"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2432,
+        0
+      ],
+      "id": "9557aafe-2d1e-456b-ba46-f7d8a8534ba1",
+      "name": "Subir imagen",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "jgfKjGXrEC9w7Mey",
+          "name": "Sophia App Pass"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Convierte el JSON del nodo OpenAI (con id/mime/ext/nombre) a binary.data\nconst items = $input.all();\n\nreturn items.map(item => {\n  const j = item.json || {};\n\n  const mime = (j.mimeType || 'image/png').toLowerCase();\n  const ext  = (j.fileExtension || (mime.split('/')[1] || 'png')).toLowerCase();\n\n  // Si el fileName es \"data\" o viene sin extensión, normalizamos\n  const base = (j.fileName && j.fileName !== 'data' ? j.fileName : 'openai-image')\n    .replace(/\\.[^.]+$/, '');\n  const fileName = `${base}.${ext}`\n    .normalize('NFKD')\n    .replace(/[^\\w.-]+/g, '-')\n    .toLowerCase();\n\n  item.binary = item.binary || {};\n  item.binary.data = {\n    // n8n referenciará el archivo real con este id\n    id: j.id,\n    mimeType: mime,\n    fileName,\n    fileExtension: ext,\n  };\n\n  return item;\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2224,
+        0
+      ],
+      "id": "352423cd-a6ab-47b5-854a-bf3c6f3a8169",
+      "name": "Crear Binario"
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "model": "gpt-image-1",
+        "prompt": "=Actúa como un experto en visual storytelling para contenido digital. A partir de este título de blog: “{{ $('Crear Título').item.json.message.content }}”, genera un prompt para DALL·E 3 que describa una imagen de portada atractiva, informativa y visualmente alineada con el tema del artículo. La estética debe ser moderna y profesional, adecuada para tecnología, innovación, ciencia o sociedad digital.\n\nIncluye explícitamente:\n\nEstilo artístico: (realista, futurista, minimalista, ilustración 3D, foto de estudio, etc.).\n\nComposición visual: qué elementos deben aparecer y cómo se distribuyen (primer plano, fondo, punto focal, profundidad, líneas guía).\n\nElementos clave vinculados al título (símbolos o metáforas visuales pertinentes, sin usar palabras).\n\nAmbiente y atmósfera: (tecnológica, optimista, crítica, ética, vanguardista, etc.).\n\nColores dominantes sugeridos y contrastes (paleta limpia y consistente).\n\nFormato: rectangular 1980×720, orientación horizontal, pensado como hero/banner de blog.\n\nRestricciones estrictas (muy importante):\n\nSin texto, sin tipografías, sin letras ni números, sin logotipos, sin marcas de agua, sin UI overlays.\n\nEvita rótulos en pantallas, terminales o carteles; representa ideas con iconografía abstracta o metáforas visuales, no con palabras.\n\nNada de interfaces con texto legible, documentos, pósters o señalética.\n\nDevuélvelo como un único prompt descriptivo, claro y conciso, listo para DALL·E 3, cumpliendo lo anterior.",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.7,
+      "position": [
+        2032,
+        0
+      ],
+      "id": "cde72daa-670b-404f-9a51-22423cc7a572",
+      "name": "Crear imagen",
+      "credentials": {
+        "openAiApi": {
+          "id": "Y1ctxPtijmAXWhIq",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "title": "={{\n($('Separar contenido').item.json.title_safe)\n  .replace(/[\\p{Extended_Pictographic}\\p{Emoji_Presentation}\\u200D\\uFE0F]/gu, '')\n  .trim()\n  .replace(/^(?:[\"'`“”„‟‚‘’«»])+|(?:[\"'`“”„‟‚‘’«»])+$/g, '') // quita comillas de los extremos\n  .trim()\n}}",
+        "additionalFields": {
+          "content": "={{ $json.html }}"
+        }
+      },
+      "type": "n8n-nodes-base.wordpress",
+      "typeVersion": 1,
+      "position": [
+        1824,
+        0
+      ],
+      "id": "cef47d80-3bbb-4131-8763-cd95ce55b0c1",
+      "name": "Crear borrador",
+      "credentials": {
+        "wordpressApi": {
+          "id": "xBr792ovGMOrXS9M",
+          "name": "Wordpress Sophia"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Code node (Function) — procesa TODOS los items y devuelve uno por cada item de entrada.\nconst items = $input.all();\n\nreturn items.map(item => {\n  const src = item.json;\n\n  // 1) Localiza el HTML de contenido\n  let html;\n  if (Array.isArray(src)) {\n    const obj = src[0] || {};\n    html = obj.data ?? obj.answer ?? obj.reply ?? obj.result ?? '';\n  } else {\n    html = src.data ?? src.html ?? src.answer ?? src.reply ?? src.result ?? '';\n  }\n\n  // Normaliza a string y limpieza ligera\n  let text = String(html)\n    .replace(/```[\\s\\S]*?```/g, '') // por si llegan fences de código\n    .trim();\n\n  // 2) Extrae <h1> como título y quita ese bloque del contenido\n  let title = 'Sin título';\n  let content = text;\n\n  const h1 = /<h1\\b[^>]*>([\\s\\S]*?)<\\/h1>/i.exec(text);\n  if (h1) {\n    const h1End = h1.index + h1[0].length;\n    // Título sin etiquetas internas\n    title = h1[1].replace(/<[^>]*>/g, '').replace(/\\s+/g, ' ').trim();\n    // Contenido = todo lo que viene después del </h1>\n    content = text.slice(h1End).trim();\n  } else {\n    // Fallbacks por si no hay <h1>\n    const mdH1 = /^\\s*#\\s+(.+)\\s*$/m.exec(text);\n    if (mdH1) {\n      title = mdH1[1].trim();\n      content = text.slice(mdH1.index + mdH1[0].length).trim();\n    } else {\n      const h2 = /<h2\\b[^>]*>([\\s\\S]*?)<\\/h2>/i.exec(text);\n      if (h2) {\n        title = h2[1].replace(/<[^>]*>/g, '').replace(/\\s+/g, ' ').trim();\n      } else {\n        const plain = text.replace(/<[^>]+>/g, '\\n');\n        const firstLine = (plain.split(/\\r?\\n/).find(l => l.trim()) || '').trim();\n        if (firstLine) title = firstLine;\n      }\n    }\n  }\n\n  // 2.5) Si el título contiene \":\", divide en: Título principal + Subtítulo (como <h2>)\n  // Ej: \"El Futuro de la Realidad Aumentada: Cómo las Nuevas Interfaces...\"\n  let subtitle = '';\n  const idx = title.indexOf(':');\n  if (idx !== -1) {\n    const left = title.slice(0, idx).trim();\n    const right = title.slice(idx + 1).trim();\n    if (left) title = left;\n    if (right) subtitle = right;\n  }\n\n  // Si hay subtítulo, lo inyectamos como <h2 class=\"title-sub\"> al inicio del contenido,\n  // evitando duplicar si el contenido YA comienza con un h2 idéntico.\n  if (subtitle) {\n    const firstH2 = /^\\s*<h2\\b[^>]*>([\\s\\S]*?)<\\/h2>/i.exec(content);\n    const subtitleHTML = `<h2 class=\"title-sub\">${subtitle}</h2>\\n`;\n    if (!firstH2) {\n      content = subtitleHTML + content;\n    } else {\n      const existingText = firstH2[1].replace(/<[^>]*>/g, '').trim();\n      if (existingText.toLowerCase() !== subtitle.toLowerCase()) {\n        content = subtitleHTML + content;\n      }\n      // si coincide, no hacemos nada\n    }\n  }\n\n  // 3) Título “seguro” para WordPress (sin emojis 4-byte y con límite)\n  const title_safe = title\n    .replace(/[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]/g, '') // quita emojis 4 bytes\n    .replace(/\\s+/g, ' ')\n    .slice(0, 150)\n    .trim();\n\n  // 4) Devuelve el item listo para el siguiente nodo\n  return {\n    json: {\n      title,         // Título antes de los dos puntos\n      title_safe,    // Recomendado para post_title en WP\n      content_html: content // HTML del artículo sin el <h1> + (opcional) <h2 class=\"title-sub\">subtítulo</h2>\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ],
+      "id": "27a83c70-416f-4958-a748-42afc0e8d799",
+      "name": "Separar contenido"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://neurya.com/wp-json/mwai/v1/simpleTextQuery",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "language",
+              "value": "Spanish"
+            },
+            {
+              "name": "writing_style",
+              "value": "Informative"
+            },
+            {
+              "name": "writing_tone",
+              "value": "Professional"
+            },
+            {
+              "name": "post_type",
+              "value": "Entradas"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer 56a0486fb10b415397e49f9bf74a15516ac2e85a1ae17eb5d68984486398eba2"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "prompt",
+              "value": "=Escribe un artículo completo (300–500 palabras) en español, con H2/H3, bullets y conclusión, sobre: {{ $json.message.content }}. \nDevuelve SOLO HTML de contenido (h1, h2, h3, p, ul, li), sin markdown y sin <html>/<head>. \nNada de teaser ni preguntas al final."
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        704,
+        0
+      ],
+      "id": "37b9d49b-4283-4c59-b10e-94edf5a9a3c1",
+      "name": "Crear Artículo"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o",
+          "mode": "list",
+          "cachedResultName": "GPT-4O"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=Genera UN TÍTULO de blog (una línea, máx. 85 caracteres) sobre inteligencia artificial, automatización o tecnologías emergentes. Debe ser actual, relevante y práctico, anclado en 2025 o posterior. Devuelve SOLO el título, sin comillas ni emojis.\n\nCuando no haya tema dado, elígelo TÚ siguiendo una rotación uniforme entre estas categorías (no repitas la misma categoría dos veces seguidas y evita las usadas recientemente si recibes una lista externa):\n- IA generativa y contenido\n- Agentes autónomos / orquestación\n- Edge AI / IoT industrial\n- Ciberseguridad con IA\n- Privacidad / aprendizaje federado\n- MLOps / observabilidad / gobernanza\n- Robótica y automatización física\n- Salud digital / bio-IA\n- Finanzas (fraude, riesgo, trading algorítmico)\n- Educación (edtech con IA)\n- Energía y clima (optimización, predicción)\n- XR / computación espacial (AR/VR) sin texto en interfaz\n- Movilidad inteligente / automotriz\n- Hardware de IA (NPUs, chips eficientes)\n- Datos sintéticos y evaluación\n- IA responsable / regulación / cumplimiento\n- Cuántica híbrida (quantum + ML)\n- TinyML / on-device AI\n- Gemelos Digitales\n\nFormato:\n- Español, claro y atractivo.\n- Menciona el año si es natural (2025/2026/2027).\n- Sin subtítulos ni dos puntos; solo el título final.\n\nTema a generar el articulo:\n\"\""
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.7,
+      "position": [
+        336,
+        0
+      ],
+      "id": "0e7d244b-6f39-4a4e-b11b-277e7c543db6",
+      "name": "Crear Título",
+      "credentials": {
+        "openAiApi": {
+          "id": "Y1ctxPtijmAXWhIq",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "html": "{{ $json.message.content.replace(\"```html\",\"\").replace(\"```\",\"\") }}"
+      },
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        1584,
+        0
+      ],
+      "id": "3163c1c7-2d0a-4472-acdb-0092d6c34f11",
+      "name": "Generar HTML"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o",
+          "mode": "list",
+          "cachedResultName": "GPT-4O"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=Contenido a formatear:\n{{ $json.content_html }}"
+            },
+            {
+              "content": "=Actúa como un editor de contenido experto en diseño web. Toma el contenido de entrada y devuelve exclusivamente un fragmento HTML listo para pegar en WordPress (o cualquier CMS), sin <!DOCTYPE>, sin <html>, sin <head>, sin texto adicional ni explicaciones. El HTML debe incluir un <style> con las clases y, después, un <div class=\"content\">…</div> con el contenido formateado.\n\nReglas de estructura y limpieza\n- Limpia el material de entrada: elimina comentarios HTML, <script>, <style> embebidos, atributos style=\"\", IDs y clases desconocidas (conserva solo las clases definidas abajo).\n- Normaliza espacios y saltos de línea; no dupliques párrafos ni encabezados.\n- NO incluyas <h1> ni <h2> en el contenido: el título lo renderiza WordPress y el contenido NO debe usar H2.\n- Normaliza encabezados SIN H2:\n  * Mapea los encabezados del origen así:\n    - <h2> → <h3 class=\"title-sub\">\n    - <h3> → <h4 class=\"title-sub\">\n    - <h4> o inferior → <h4 class=\"title-sub\">\n  * Si el bloque original es texto/párrafo, conviértelo a <p class=\"paragraph\"> (NUNCA lo asciendas a encabezado).\n  * Solo considera como encabezado líneas originalmente marcadas como <h2>/<h3>/<h4> o Markdown ##/### sin punto final y con ≤ 12 palabras.\n- Párrafos: todo texto suelto debe convertirse en <p class=\"paragraph\">…</p>. Evita <br> innecesarios.\n- Listas: convierte listas a <ul class=\"custom-list\"> o <ol class=\"custom-list\">. Dentro de <li>, no uses <p>.\n- Citas: usa <blockquote class=\"custom-quote\">…</blockquote>.\n- Énfasis: resalta con moderación (máx. 5 por artículo) términos clave usando <strong>…</strong>. Convierte cualquier <span class=\"highlight\">…</span> a <strong>…</strong>.\n- Para subrayar frases clave muy puntuales (máx. 2), usa <span class=\"underline\">…</span>.\n- Enlaces: conserva <a> y su href. No agregues target ni parámetros extra.\n- Imágenes: no generes imágenes nuevas; si el contenido trae <img>, mantenlas y asegúrate de que tengan alt.\n- Accesibilidad: orden de encabezados correcto (solo <h3>/<h4>), texto legible y sin colores de bajo contraste.\n- PROHIBIDO escribir placeholders como “Resto del código HTML”, “contenido omitido” o “…”. Entrega TODO el HTML completo.\n\nSalida requerida (en este orden)\n1) Un bloque <style> con las clases CSS siguientes (puedes añadir solo variables/ajustes mínimos, no frameworks):\n2) Un único contenedor <div class=\"content\">…</div> con el contenido formateado según las reglas.\n\nCSS a incluir en <style>\n:root { --accent: #FF9800; }\n\n/* Baseline y normalización */\n*, *::before, *::after { box-sizing: border-box; }\n.content {\n  display: flex;\n  flex-direction: column;\n  color: rgb(0, 0, 0);\n  font-family: \"Plus Jakarta Sans\", sans-serif;\n  font-weight: 400;\n  width: 100%;\n  max-width: 100%;\n  margin: 0 auto;\n  padding: 20px;\n  position: relative;\n  -webkit-text-size-adjust: 100%;\n  text-size-adjust: 100%;\n}\n/* Transiciones suaves */\n.content * {\n  transition-property: background, border, box-shadow, transform;\n  transition-duration: 0.3s, 0.3s, 0.3s, 0.4s;\n  transition-timing-function: ease, ease, ease, ease;\n}\n\n/* Títulos (solo h3/h4) */\n.title-main, .elementor-heading-title.elementor-size-default {\n  color: inherit;\n  font-size: clamp(32px, 6vw, 56px);\n  font-weight: 700;\n  line-height: 1.2;\n  margin: 0 0 16px;\n}\n.title-sub { /* para h3/h4 normalizados */\n  color: inherit;\n  font-size: clamp(20px, 3.5vw, 32px);\n  font-weight: 700;\n  margin: 24px 0 12px;\n  text-align: start;\n}\n\n/* Texto base unificado (todo lo que NO es título) */\n.paragraph,\n.entry-content p,\n.custom-list li,\n.wp-block-list li,\n.custom-quote,\n.custom-quote p,\n.content p,\n.content li,\n.content blockquote {\n  color: inherit;\n  font-size: 18px;    /* mismo tamaño para todo el cuerpo */\n  line-height: 1.7;\n  margin: 0 0 16px;\n  text-align: justify;        /* ← aquí justificas el texto */\n  -webkit-hyphens: auto;      /* cortes de palabra (mejoran el justificado) */\n  hyphens: auto;\n  text-justify: inter-word;\n}\n\n/* Listas y citas */\n.custom-list, .wp-block-list { margin-left: 20px; padding-left: 16px; }\n.custom-quote, .wp-block-quote {\n  margin: 16px 0;\n  padding-left: 16px;\n  border-left: 3px solid currentColor;\n  font-style: italic;\n}\n\n/* Énfasis */\n.underline, .has-text-decoration-underline { text-decoration: underline; }\n\n/* IMPORTANTE, NO OLVIDAR - Overrides solicitados */\n.content, .entry-content {\n  width: 100%;\n  max-width: 100%; \n  padding: 20px 30px;\n}\n\nImportante\n- Devuelve solo el HTML final (el <style> seguido del <div class=\"content\">…</div>).\n- No uses etiquetas fuera de las necesarias: h3, h4, p, ul, ol, li, blockquote, span, a, img.\n",
+              "role": "system"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.7,
+      "position": [
+        1200,
+        0
+      ],
+      "id": "78b13dbf-f578-48d9-9e14-150e73e31b60",
+      "name": "Crear HTML",
+      "credentials": {
+        "openAiApi": {
+          "id": "Y1ctxPtijmAXWhIq",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 30 12 * * 1,3,5"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        80,
+        0
+      ],
+      "id": "208ac897-99e7-4526-ab26-1578bfbb9c0c",
+      "name": "Schedule Trigger"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Subir imagen": {
+      "main": [
+        [
+          {
+            "node": "Publicar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Crear Binario": {
+      "main": [
+        [
+          {
+            "node": "Subir imagen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Crear imagen": {
+      "main": [
+        [
+          {
+            "node": "Crear Binario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Crear borrador": {
+      "main": [
+        [
+          {
+            "node": "Crear imagen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Separar contenido": {
+      "main": [
+        [
+          {
+            "node": "Crear HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Crear Artículo": {
+      "main": [
+        [
+          {
+            "node": "Separar contenido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Crear Título": {
+      "main": [
+        [
+          {
+            "node": "Crear Artículo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generar HTML": {
+      "main": [
+        [
+          {
+            "node": "Crear borrador",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Crear HTML": {
+      "main": [
+        [
+          {
+            "node": "Generar HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Crear Título",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "26409088-8f1b-478a-8ce3-b7fa799be1d1",
+  "meta": {
+    "instanceId": "cfd339512a0f0531bfe891f2fdeece0de1df2c2cc0fa8364fd3daf87e8b222a7"
+  },
+  "id": "JgOJIEaVoBzQDpp6",
+  "tags": []
+}
