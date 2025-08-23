@@ -1,90 +1,133 @@
-📝 Workflow: Generación y Publicación de Artículos en WordPress con IA
-📌 Resumen
+# 📝 Workflow: Generación y Publicación Automática de Artículos en WordPress (Blog Neurya)
 
-Este workflow en n8n automatiza la creación de artículos para un blog y su publicación en WordPress.
-El flujo:
+## 📌 Resumen
+Este workflow en **n8n** automatiza la creación y publicación de artículos en el blog de **Neurya**.  
+El flujo:  
+1. Genera un título con IA.  
+2. Escribe un artículo completo en HTML con estilo profesional.  
+3. Formatea y limpia el contenido.  
+4. Genera una imagen de portada con IA.  
+5. Sube la imagen a WordPress.  
+6. Crea un borrador y lo publica automáticamente.  
 
-Genera un título y contenido con un modelo de IA.
+Se ejecuta de forma programada **tres veces por semana** (lunes, miércoles y viernes a las 12:30 pm).
 
-Crea una imagen destacada mediante un generador de imágenes IA.
+---
 
-Publica el artículo (texto + imagen) en WordPress.
+## ⏱️ Disparador
+- **Nodo:** `Schedule Trigger`  
+- **Descripción:** Inicia el workflow según cron `0 30 12 * * 1,3,5`.  
+- **Frecuencia:** Lunes, miércoles y viernes a las 12:30 pm.  
 
-📸 Diagrama / Captura
+---
 
-(Agrega aquí una captura de tu workflow en n8n o un diagrama sencillo con flechas).
+## ⚙️ Flujo de Nodos
 
-⚙️ Descripción de los nodos
+### 1. **Crear Título** (OpenAI GPT-4o)  
+- Genera un título de blog (máx. 85 caracteres).  
+- Temas rotan entre IA generativa, agentes autónomos, IoT, ciberseguridad, etc.  
+- **Salida:** texto plano sin emojis ni comillas.  
 
-Trigger (Schedule)
+---
 
-Corre todos los días a las 10:00 AM.
+### 2. **Crear Artículo** (HTTP Request → neurya.com/mwai API)  
+- **Endpoint:** `/wp-json/mwai/v1/simpleTextQuery`.  
+- Genera un artículo en español (300–500 palabras).  
+- Estilo: **informativo, profesional**, con subtítulos y conclusión.  
+- Devuelve contenido en **HTML estructurado** (h1, h2, h3, p, ul, li).  
 
-Nodo IA (OpenAI / LLM)
+---
 
-Genera título y contenido del artículo.
+### 3. **Separar contenido** (Code Node)  
+- Procesa el HTML generado.  
+- Extrae el `<h1>` como título.  
+- Quita duplicados de encabezados.  
+- Si hay subtítulo (`:` en el título), lo convierte en `<h2 class="title-sub">`.  
+- Prepara campos:  
+  - `title` (original)  
+  - `title_safe` (sin emojis, truncado a 150 caracteres)  
+  - `content_html` (HTML limpio del artículo)  
 
-Prompt usado: “Escribe un artículo corto (500 palabras) sobre tendencias en IA y automatización, tono profesional pero accesible”.
+---
 
-Nodo Imagen (Image Generation / DALL·E / Stable Diffusion)
+### 4. **Crear HTML** (OpenAI GPT-4o)  
+- Re-formatea el contenido a un fragmento HTML listo para WordPress.  
+- Normaliza títulos, párrafos, listas y citas.  
+- Aplica estilos CSS embebidos:  
+  - `.paragraph`, `.title-sub`, `.custom-list`, `.custom-quote`, `.underline`.  
+- Envuelve todo en `<div class="content">…</div>`.  
 
-Genera imagen destacada para el artículo.
+---
 
-Estilo: minimalista, profesional, 16:9.
+### 5. **Generar HTML** (HTML Node)  
+- Convierte el contenido generado en bloque válido de HTML para WordPress.  
 
-Nodo WordPress (HTTP Request / WordPress Node)
+---
 
-Publica el artículo con título, cuerpo y URL de la imagen.
+### 6. **Crear borrador** (WordPress Node)  
+- Conecta con WordPress mediante credenciales (`Wordpress Sophia`).  
+- Publica un borrador con:  
+  - **Título limpio (`title_safe`)**.  
+  - **Contenido HTML**.  
 
-Categoría: Inteligencia Artificial.
+---
 
-Estado: Publicado.
+### 7. **Crear imagen** (OpenAI DALL·E)  
+- Genera imagen de portada a partir del título.  
+- Estilo: **moderno y profesional**.  
+- Formato: **1980×720 px, horizontal**.  
+- Restricciones: sin texto, logotipos ni marcas de agua.  
 
-🔑 Configuración requerida
+---
 
-Credenciales en n8n:
+### 8. **Crear Binario** (Code Node)  
+- Convierte datos JSON de la imagen a binario (`binary.data`).  
+- Normaliza nombre, extensión y mime type.  
 
-API Key de OpenAI (para texto e imagen).
+---
 
-Usuario + contraseña o token de aplicación para WordPress.
+### 9. **Subir imagen** (HTTP Request → WordPress Media API)  
+- **Endpoint:** `/wp-json/wp/v2/media`.  
+- Autenticación con App Password (`Sophia App Pass`).  
+- Sube la imagen generada a la librería de WordPress.  
 
-Variables de entorno (.env):
+---
 
-OPENAI_API_KEY=xxxxx
-WORDPRESS_URL=https://tublog.com
-WORDPRESS_USER=admin
-WORDPRESS_PASSWORD=xxxxx
+### 10. **Publicar** (HTTP Request → WordPress API)  
+- **Endpoint:** `/wp-json/wp/v2/posts/{{ Crear borrador.id }}`.  
+- Asigna la imagen subida como `featured_media`.  
+- Categoría fija: **13**.  
+- Estado final: **publish** (publicado).  
 
-🛠️ Cómo ejecutar
+---
 
-Importa el archivo JSON del workflow en tu instancia de n8n.
+## 🔑 Configuración necesaria
+- **Credenciales en n8n:**  
+  - OpenAI API Key.  
+  - WordPress REST API (usuario + app password).  
+- **Variables usadas:**  
+  - `language=Spanish`  
+  - `writing_style=Informative`  
+  - `writing_tone=Professional`  
 
-Configura las credenciales en n8n → Credentials.
+---
 
-Ajusta el horario en el Schedule Node si deseas otra frecuencia.
+## ✅ Ejemplo de resultado
+- **Título generado:** *“Cómo la IA generativa está cambiando la educación en 2025”*  
+- **Imagen:** `/wp-content/uploads/ia-educacion-2025.png`  
+- **Artículo en WordPress:** publicado en categoría *Inteligencia Artificial*.  
 
-Ejecuta manualmente la primera vez para validar.
+---
 
-✅ Ejemplo de salida
+## ⚠️ Limitaciones
+- Dependencia de la API de OpenAI y WordPress (si fallan, no se publica).  
+- La imagen generada puede no ser siempre semánticamente perfecta.  
+- El contenido debe revisarse para **SEO** (no se hace optimización automática).  
 
-Título generado: “5 formas en que la IA está transformando el marketing digital en 2025”
+---
 
-Imagen generada: /uploads/ia-marketing-2025.png
-
-Artículo publicado en WordPress: Ver post
-
-⚠️ Limitaciones
-
-El contenido puede requerir revisión manual (estilo, ortografía).
-
-La imagen generada puede no siempre ser adecuada.
-
-Requiere conexión estable al endpoint de WordPress.
-
-🚀 Posibles mejoras
-
-Añadir verificación para no publicar temas repetidos.
-
-Integrar con Google Sheets para llevar control de artículos publicados.
-
-Agregar un paso de moderación (ej: mandar a borradores en lugar de publicar directo).
+## 🚀 Posibles mejoras
+- Agregar un paso de validación SEO antes de publicar.  
+- Integrar un pipeline de revisión (mandar primero a **borradores**).  
+- Añadir control de temas ya usados para evitar repeticiones.  
+- Guardar histórico en Google Sheets o base de datos.  
